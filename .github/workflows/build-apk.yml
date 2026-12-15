@@ -47,7 +47,7 @@ jobs:
           npm install
           npx cap add android
           npx cap sync android
-      - name: Apply Twistify Launcher and Status Bar Icons
+      - name: Apply Twistify Icons and Native Media Session Config
         run: |
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             mkdir -p "build_src/android/app/src/main/res/$dir"
@@ -58,8 +58,15 @@ jobs:
             cp -f "build_src/android-icons/$dir/"*.png "build_src/android/app/src/main/res/$dir/"
           done
           MANIFEST="build_src/android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "POST_NOTIFICATIONS" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n\n    <application|' "$MANIFEST"
+          fi
           if ! grep -q "ic_stat_twistify" "$MANIFEST"; then
             sed -i 's|</application>|    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_twistify" />\n        <meta-data android:name="android.app.default_notification_icon" android:resource="@drawable/ic_stat_twistify" />\n    </application>|' "$MANIFEST"
+          fi
+          SERVICE_JAVA=$(find build_src/node_modules/@jofr/capacitor-media-session/android -name "MediaSessionService.java" | head -n 1)
+          if [ -n "$SERVICE_JAVA" ]; then
+            sed -i 's/\.setSmallIcon([^)]*)/.setSmallIcon(getResources().getIdentifier("ic_stat_twistify", "drawable", getPackageName()) != 0 ? getResources().getIdentifier("ic_stat_twistify", "drawable", getPackageName()) : getApplicationInfo().icon)/g' "$SERVICE_JAVA"
           fi
       - name: Build Debug APK
         working-directory: build_src/android
