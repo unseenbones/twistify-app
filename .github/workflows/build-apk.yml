@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -17,22 +20,47 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Unzip Project and Generate Android App
+      - name: Unzip Project and Inject Auto-Update Version
         run: |
           mkdir -p build_src
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
           echo "Found zip: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
-          cd build_src
+          VERSION="1.0.${{ github.run_number }}"
+          echo "OTA_VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s|__TWISTIFY_REPO__|${{ github.repository }}|g" build_src/www/ota-updater.js
+          sed -i "s|__TWISTIFY_VERSION__|$VERSION|g" build_src/www/ota-updater.js
+      - name: Publish Auto-Update Web Bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          (cd build_src/www && zip -r ../../twistify-web-bundle.zip .)
+          if gh release view ota-latest >/dev/null 2>&1; then
+            gh release edit ota-latest --title "$OTA_VERSION" --notes "Twistify OTA update $OTA_VERSION"
+            gh release upload ota-latest twistify-web-bundle.zip --clobber
+          else
+            gh release create ota-latest twistify-web-bundle.zip --title "$OTA_VERSION" --notes "Twistify OTA update $OTA_VERSION"
+          fi
+      - name: Generate Android App
+        working-directory: build_src
+        run: |
           npm install
           npx cap add android
           npx cap sync android
-      - name: Apply Twistify Launcher Icons
+      - name: Apply Twistify Launcher and Status Bar Icons
         run: |
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             mkdir -p "build_src/android/app/src/main/res/$dir"
             cp -f "build_src/android-icons/$dir/"*.png "build_src/android/app/src/main/res/$dir/"
           done
+          for dir in drawable-mdpi drawable-hdpi drawable-xhdpi drawable-xxhdpi drawable-xxxhdpi; do
+            mkdir -p "build_src/android/app/src/main/res/$dir"
+            cp -f "build_src/android-icons/$dir/"*.png "build_src/android/app/src/main/res/$dir/"
+          done
+          MANIFEST="build_src/android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "ic_stat_twistify" "$MANIFEST"; then
+            sed -i 's|</application>|    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_twistify" />\n        <meta-data android:name="android.app.default_notification_icon" android:resource="@drawable/ic_stat_twistify" />\n    </application>|' "$MANIFEST"
+          fi
       - name: Build Debug APK
         working-directory: build_src/android
         run: |
