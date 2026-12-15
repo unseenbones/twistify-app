@@ -64,6 +64,7 @@ jobs:
       - name: Build Debug APK
         working-directory: build_src/android
         run: |
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/g' variables.gradle
           printf "\nallprojects {\n    configurations.all {\n        resolutionStrategy {\n            force 'androidx.work:work-runtime:2.9.1'\n        }\n    }\n}\n" >> build.gradle
           chmod +x gradlew
           ./gradlew assembleDebug
