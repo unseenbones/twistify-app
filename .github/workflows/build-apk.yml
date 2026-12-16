@@ -41,6 +41,17 @@ jobs:
           else
             gh release create ota-latest twistify-web-bundle.zip --title "$OTA_VERSION" --notes "Twistify OTA update $OTA_VERSION"
           fi
+          mkdir -p /tmp/ota_meta
+          printf '{"version":"%s","url":"https://github.com/%s/releases/download/ota-latest/twistify-web-bundle.zip"}\n' "$OTA_VERSION" "${{ github.repository }}" > /tmp/ota_meta/ota-version.json
+          (
+            cd /tmp/ota_meta
+            git init -b ota-meta
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add ota-version.json
+            git commit -m "OTA $OTA_VERSION"
+            git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ota-meta:ota-meta
+          )
       - name: Generate Android App
         working-directory: build_src
         run: |
