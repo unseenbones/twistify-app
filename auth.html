@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Signing in to Twistify...</title>
+</head>
+<body style="background:#0f1324;color:#ffffff;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:24px;">
+  <div>
+    <h2 style="margin:0 0 8px;">Returning to Twistify...</h2>
+    <p id="msg" style="color:#a7b1cf;margin:0;">Completing Google Sign-In.</p>
+  </div>
+  <script>
+    (function () {
+      var hash = window.location.hash ? window.location.hash.substring(1) : "";
+      var query = window.location.search ? window.location.search.substring(1) : "";
+      var payload = hash || query;
+      if (payload) {
+        window.location.replace("twistify://oauth?" + payload);
+      } else {
+        document.getElementById("msg").textContent = "No sign-in token received. You can close this tab.";
+      }
+    })();
+  </script>
+</body>
+</html>
