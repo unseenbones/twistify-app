@@ -20,7 +20,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Unzip Project and Inject Auto-Update Version
+      - name: Unzip Project and Inject Auto-Update & Sync Config
         run: |
           mkdir -p build_src
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
@@ -30,7 +30,8 @@ jobs:
           echo "OTA_VERSION=$VERSION" >> "$GITHUB_ENV"
           sed -i "s|__TWISTIFY_REPO__|${{ github.repository }}|g" build_src/www/ota-updater.js
           sed -i "s|__TWISTIFY_VERSION__|$VERSION|g" build_src/www/ota-updater.js
-      - name: Publish Auto-Update Web Bundle
+          sed -i "s|__TWISTIFY_REPO__|${{ github.repository }}|g" build_src/www/google-sync.js
+      - name: Publish Fast OTA Bundle & Google OAuth Callback
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -42,13 +43,15 @@ jobs:
             gh release create ota-latest twistify-web-bundle.zip --title "$OTA_VERSION" --notes "Twistify OTA update $OTA_VERSION"
           fi
           mkdir -p /tmp/ota_meta
-          printf '{"version":"%s","url":"https://github.com/%s/releases/download/ota-latest/twistify-web-bundle.zip"}\n' "$OTA_VERSION" "${{ github.repository }}" > /tmp/ota_meta/ota-version.json
+          cp -f twistify-web-bundle.zip /tmp/ota_meta/twistify-web-bundle.zip
+          cp -f build_src/www/auth.html /tmp/ota_meta/auth.html
+          printf '{"version":"%s","url":"https://raw.githubusercontent.com/%s/ota-meta/twistify-web-bundle.zip"}\n' "$OTA_VERSION" "${{ github.repository }}" > /tmp/ota_meta/ota-version.json
           (
             cd /tmp/ota_meta
             git init -b ota-meta
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add ota-version.json
+            git add ota-version.json twistify-web-bundle.zip auth.html
             git commit -m "OTA $OTA_VERSION"
             git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ota-meta:ota-meta
           )
@@ -58,7 +61,7 @@ jobs:
           npm install
           npx cap add android
           npx cap sync android
-      - name: Apply Twistify Icons, Native Media Session & Share-to-Add-Lyrics
+      - name: Apply Twistify Icons, Native Media Session, Share & OAuth
         run: |
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             mkdir -p "build_src/android/app/src/main/res/$dir"
